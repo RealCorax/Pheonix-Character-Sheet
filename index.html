@@ -1719,7 +1719,7 @@ function newChar(){return{v:2,name:'',race:'',cls:'',level:1,origins:['',''],por
  hp:{cur:null,temp:0,mod:0,override:null,ds:{s:0,f:0},stable:false,dead:false},
  exh:0,conds:[],dp:null,tension:'d6',speedMod:0,acMod:0,impInit:false,impMoxie:false,
  profs:{armorLight:false,armorHeavy:false,weapons:{common:false,bows:false,sidearms:false,longarms:false,shotguns:false,martial:false,jaffa:false,gunnery:false},tools:[],languages:['English'],other:''},defenses:[],
- inv:[],kit:{},res:{},customRes:[],descs:{},feats:[],eureka:0,mp:{earned:0},
+ inv:[],kit:{},res:{},customRes:[],descs:{},feats:[],eureka:0,mp:{earned:0,log:[]},cur:[],
  facility:{name:'',rating:1,note:''},
  bg:{traits:'',ideals:'',bonds:'',flaws:'',appearance:'',allies:'',story:''},notes:{session:'',general:''},theme:'ancient_crystal',font:'',corners:'',borderStyle:'hud',bgImage:'',nightMode:false}}
 
@@ -1804,7 +1804,7 @@ function derive(){const d={};const lvl=d.lvl=clamp(+C.level||1,1,20);const P=d.p
  d.armorProfMissing=d.body?!armorProf(d.body.a.kind):false;
  d.stealthDis=eq.some(i=>i.a.stealth);
  d.loadCap=Math.max(0,(d.body?+d.body.a.load||0:0)+m.str+d.addons.reduce((s,i)=>s+(+i.a.load||0),0)+d.origins.reduce((s,o)=>s+(o.bulk||0),0));
- d.bulk=C.inv.filter(i=>!i.kit).reduce((s,i)=>s+(+i.b||0)*(+i.qty||1),0);
+ d.bulk=C.inv.filter(i=>!i.kit&&isEq(i)).reduce((s,i)=>s+(+i.b||0)*(+i.qty||1),0);
  let spd=6+d.origins.reduce((s,o)=>s+(o.spd||0),0)+(+C.speedMod||0)-(d.body&&d.body.a.kind==='heavy'?2:0);
  if(d.strShort)spd=1;if(C.exh>=2)spd=Math.floor(spd/2);if(C.exh>=5)spd=0;
  if(C.conds.some(c=>['Grappled','Restrained'].includes(c)))spd=0;else if(C.conds.includes('Entangled'))spd=Math.floor(spd/2);d.speed=spd;
@@ -1833,7 +1833,7 @@ function derive(){const d={};const lvl=d.lvl=clamp(+C.level||1,1,20);const P=d.p
  d.immune=C.cls==='scientist'&&lvl>=2?['Charmed (Great Mind)']:[];d.defAuto=df;
  // MP
  d.featMP=C.feats.reduce((s,f)=>s+(+f.mp||0),0);const E=+C.mp.earned||0;
- d.mpLevel=E<20?Math.min(5,Math.floor(E/5)+1):5+Math.floor(d.featMP/10);d.mpAvail=E<20?0:E-20-d.featMP;
+ d.mpAvail=E-d.featMP;
  return d}
 
 function computeRes(d){const L=d.lvl,P=d.prof,m=d.m,r=[];
@@ -2565,7 +2565,39 @@ function tabAbilities(){const mode=sortGet('abil'),list=abilityList(),live=list.
 
 function featItem(f){return`<div class="feat" ${on('openPanel','feat',f.id)}><div class="fn">${esc(f.name)}</div><div class="fs">${esc(f.cat)}${+f.mp?' • '+f.mp+' MP':''}</div><div class="fd">${esc(f.desc||'')}</div></div>`}
 
-function tabInventory(){const cap=D.loadCap,b=D.bulk,pct=cap?Math.min(100,b/cap*100):b?100:0;
+function isEq(it){return(it.w||it.a)?!!it.eq:it.eq!==false}
+function invcLoad(){try{return JSON.parse(localStorage.getItem('sgc-invc'))||{}}catch(e){return{}}}
+function invTog(k){UI.invc[k]=!UI.invc[k];try{localStorage.setItem('sgc-invc',JSON.stringify(UI.invc))}catch(e){}renderMain()}
+function curTog(id,o){UI.curH=UI.curH||{};UI.curH[id]=o}
+function addCur(){const n=$('cu-n').value.trim();if(!n)return toast('Give the currency a name');const a=Math.max(0,Math.floor(+$('cu-a').value||0));
+ const c={id:uid(),n,w:$('cu-w').value.trim(),a,log:[]};if(a)c.log.push({d:a,n:'Starting amount',t:Date.now()});(C.cur=C.cur||[]).push(c);UI.panel={k:'log'};commit();toast(n+' added')}
+function curApply(id,sg){const c=(C.cur||[]).find(x=>x.id===id);if(!c)return;const v=Math.floor(+$('ct-a').value||0);if(v<=0)return toast('Enter an amount');
+ if(sg<0&&v>c.a)return toast('Not enough '+c.n+'. You have '+c.a.toLocaleString());
+ c.a+=sg*v;(c.log=c.log||[]).push({d:sg*v,n:$('ct-n').value.trim(),t:Date.now()});UI.panel={k:'log'};commit();toast((sg>0?'Added ':'Spent ')+v.toLocaleString()+' '+c.n)}
+function curSet(id,k,v){const c=(C.cur||[]).find(x=>x.id===id);if(!c)return;
+ if(k==='a'){v=Math.max(0,Math.floor(+v||0));if(v!==c.a){(c.log=c.log||[]).push({d:v-c.a,n:'Correction',t:Date.now()});c.a=v}}else c[k]=String(v).trim();commit()}
+function removeCur(id){const c=(C.cur||[]).find(x=>x.id===id);if(!c)return;if(!confirm('Delete '+c.n+' and its history?'))return;C.cur=C.cur.filter(x=>x!==c);UI.panel={k:'log'};commit()}
+function curHtml(){const cur=C.cur||[];if(!cur.length)return'<div class="empty">No currency yet. Use Add currency when you earn or are given some.</div>';
+ const sg=d=>(d>0?'+':'')+d.toLocaleString();
+ return cur.map(c=>{const lg=[...(c.log||[])].reverse(),last=lg[0];
+  const hist=lg.length?`<details ${(UI.curH||{})[c.id]?'open':''} ontoggle="curTog('${c.id}',this.open)" style="margin:0 0 4px"><summary style="cursor:pointer;font-size:13px;font-weight:600;color:var(--acc2);padding:4px 0">${esc(c.n)} history (${lg.length})</summary>${lg.map(e=>`<div class="kv"><span>${sg(e.d)} <small style="color:var(--text3)">${esc(e.n||'')}</small></span><small style="color:var(--text3)">${esc(mpWhen(e.t))}</small></div>`).join('')}</details>`:'';
+  return`<div class="kv" style="align-items:center;padding:8px 0;flex-wrap:wrap"><span class="clk" ${on('openPanel','curedit',c.id)}><b style="color:var(--text);font-size:15px">${esc(c.n)}</b><small style="display:block;color:var(--text3)">${esc([c.w,last?'last: '+sg(last.d)+(last.n?' '+last.n:''):''].filter(Boolean).join(' • '))}</small></span><span style="display:flex;gap:8px;align-items:center"><b style="font-size:22px">${c.a.toLocaleString()}</b><button class="btn sm" ${on('openPanel','curtx',{id:c.id,m:'spend'})}>Spend</button><button class="btn sm pri" ${on('openPanel','curtx',{id:c.id,m:'earn'})}>Earn</button></span></div>${hist}`}).join('')}
+function tabInventory(){UI.invc=UI.invc||invcLoad();const cap=D.loadCap,b=D.bulk,pct=cap?Math.min(100,b/cap*100):b?100:0;
+ const sec=(k,t,n,right,body)=>{const o=!UI.invc[k];return`<div class="sec clk" onclick="invTog('${k}')"><span>${o?'▾':'▸'} ${t}${n!=null?` <small style="font-weight:500;opacity:.7">(${n})</small>`:''}</span>${right||''}</div>`+(o?body:'')};
+ const row=it=>{const e=isEq(it);return`<tr class="clkrow" ${on('openPanel','item',it.id)}><td><b>${esc(it.n)}</b><div class="sub2">${esc(it.t==='weapon'?'Weapon':it.t==='armor'?(it.a.kind==='addon'?'Armour add-on':it.a.kind==='heavy'?'Heavy armour':'Light armour'):it.t==='trinket'?'Trinket':it.t==='other'?'Other':'Gear')} • TL ${it.tl??'-'}</div></td>
+  <td class="mono">${it.kit?'<span class="muted">kit</span>':(+it.b||0)*(+it.qty||1)}</td><td class="mono">${it.qty||1}</td><td style="font-size:12px;color:var(--text2)">${esc(it.notes||(it.d||'').slice(0,70))}</td><td style="text-align:right;white-space:nowrap"><button class="btn sm ${e?'':'pri'}" ${onS('toggleEquip',it.id)}>${e?'Unequip':'Equip'}</button></td></tr>`};
+ const tbl=list=>`<div class="tblwrap"><table class="tbl"><thead><tr><th>Name</th><th>Bulk</th><th>Qty</th><th>Notes</th><th></th></tr></thead><tbody>${list.map(row).join('')}</tbody></table></div>`;
+ const carried=C.inv.filter(i=>!i.kit),kit=C.inv.filter(i=>i.kit),eq=carried.filter(isEq),un=carried.filter(i=>!isEq(i)),home=C.home==null?'Nibiru':C.home;
+ let h=sec('cur','Currency',(C.cur||[]).length,`<button class="btn sm pri" ${onS('openPanel','addcur')}>Add currency</button>`,curHtml());
+ h+=sec('eq','Equipped inventory',eq.length,`<button class="btn sm pri" ${onS('openPanel','additem')}>Add items</button>`,`<div class="kv" style="border:none"><span>Bulk carried (outside base kit)</span><b>${b} / ${cap}</b></div><div class="bar ${b>cap?'over':''}"><i style="width:${pct}%"></i></div>
+ <div class="muted" style="font-size:12px;margin:5px 0 4px">${b>cap?'<span style="color:var(--red2)">Over your loadout. Unequip something or check with your GM.</span>':'Bulk is a size and weight score, not kilograms. Capacity = equipped armour loadout + STR modifier. Base kit items don\'t count.'}</div>`+(eq.length?tbl(eq):'<div class="empty">Nothing equipped. Equip something from the list below, or use Add items.</div>'));
+ h+=sec('un','Unequipped inventory',un.length,`<span class="muted" style="font-size:12px;font-weight:400;text-transform:none;letter-spacing:0">Stored at: <b style="color:var(--acc2)">${esc(home)}</b></span>`,`<div class="frow"><label>Stored at</label><input value="${esc(home)}" placeholder="Nibiru" onchange="setField('home',this.value);renderMain()"></div>`+(un.length?tbl(un):'<div class="empty">Nothing stored. Items you unequip show up here, and they don\'t count towards your bulk.</div>'));
+ const extra=[...BASE_KIT];if(D.cls)extra.push(D.cls.kit+' (class)');if(C.race==='human_tollan')extra.push('Phase Device (Tollan)');
+ h+=sec('kit','Base kit (issued, no bulk)',kit.length,'',(kit.length?tbl(kit):'')+`<div class="kitl" style="margin-top:8px">${extra.map(k=>`<label><input type="checkbox" ${C.kit[k]!==false?'checked':''} ${on('toggleKit',k)}> ${k==='3 Uniforms'?uniHtml():esc(k)}</label>`).join('')}</div>`);
+ return h}
+function bulkHint(){return`<details style="margin:6px 0 8px"><summary style="cursor:pointer;font-size:13px;font-weight:600;color:var(--acc2)">Not sure what Bulk to enter?</summary><p class="rule" style="margin-top:6px">Bulk is how awkward something is to carry, not how heavy it is in kilograms.</p><p class="rule">0 = pocket sized or worn (a ring, an ID card). 1 = pistol or belt sized. 2 = two-handed or needs a bag (a rifle, a med kit). 3 or more = heavy and awkward (a rocket launcher, a generator).</p><p class="rule">Several small things can be one entry: three grenades can be one item with Bulk 1. Your limit is shown at the top of Equipped inventory on the Inventory tab. Still unsure? Ask your GM.</p></details>`}
+function tabInventoryOld(){const cap=D.loadCap,b=D.bulk,pct=cap?Math.min(100,b/cap*100):b?100:0;
+
  let h=`<div class="sec"><span>Loadout</span><button class="btn sm pri" ${on('openPanel','additem')}>Add items</button></div>
  <div class="kv" style="border:none"><span>Bulk carried (outside base kit)</span><b>${b} / ${cap}</b></div><div class="bar ${b>cap?'over':''}"><i style="width:${pct}%"></i></div>
  <div class="muted" style="font-size:12px;margin:5px 0 4px">${b>cap?'<span style="color:var(--red2)">Over your loadout. Drop something or check with your GM.</span>':'Capacity = equipped armour loadout + STR modifier. Base kit items don\'t count.'}</div>`;
@@ -2627,11 +2659,7 @@ function noteDelete(){const a=C.notes.tabs,c=noteCur();if(a.length<2)return toas
  if(c.b.trim()&&!confirm('Delete "'+c.t+'" and everything in it?'))return;const i=a.indexOf(c);a.splice(i,1);UI.noteTab=a[Math.max(0,i-1)].id;UI.noteMenu=false;scheduleSave();renderTabs()}
 
 function tabExtras(){const E=+C.mp.earned||0;const fac=C.facility;
- let h=`<div class="sec">Mission points</div><div class="fgrid"><div><div class="lbl">MP earned (total)</div><input type="number" min="0" value="${E}" onchange="setNum('mp.earned',this.value)"></div>
-  <div><div class="lbl">MP spent on feats</div><input disabled value="${D.featMP}"></div></div>
-  <div class="kv"><span>${E<20?'Levels 1 to 5: every 5 MP earned is a level':'Specialist: every 10 MP spent on feats is a level'}</span><b>Level ${D.mpLevel}</b></div>
-  ${E>=20?`<div class="kv"><span>MP available to spend</span><b>${D.mpAvail}</b></div>`:''}
-  ${E>0&&D.mpLevel!==D.lvl?`<div class="panel-actions"><button class="btn" ${on('setLevel',D.mpLevel)}>Set level to ${D.mpLevel}</button></div>`:''}`;
+ let h=mpHtml();
  h+=`<div class="sec">Theme</div><select onchange="setTheme(this.value)">${Object.keys(THEMES).map(k=>`<option value="${k}" ${C.theme===k?'selected':''}>${k.replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase()).replace('Sgc','SGC').replace('Goauld',"Goa'uld").replace('Tokra',"Tok'ra").replace('Kethalis',"Keth'alis")}</option>`).join('')}</select>`;
  h+=`<div class="sec">Backup</div><div class="panel-actions" style="margin-top:0"><button class="btn" onclick="exportData()">Download backup (.json)</button><button class="btn" onclick="$('impF').click()">Restore from backup</button><input type="file" id="impF" accept=".json" class="hidden" onchange="importData(event)"></div>`;
  return h}
@@ -2648,7 +2676,7 @@ function applySide(){const s=$('side'),over=!isWide()||!UI.pinned;
  const pb=$('pinbtn');pb.classList.toggle('hidden',!isWide());pb.textContent=UI.pinned?'Unpin':'Pin';pb.title=UI.pinned?'Let the panel slide over the sheet':'Keep the panel fixed beside the sheet'}
 window.addEventListener('resize',()=>{clearTimeout(window._rs);window._rs=setTimeout(applySide,120)});
 
-const PANEL_T={log:'Game log',ability:'Ability',save:'Saving throw',saveinfo:'Saving throws',skill:'Skill',skillinfo:'Skills',hp:'HP management',tension:'Tension die',dp:'Determination',prof:'Proficiency bonus',speed:'Speed',ac:'Armour class',init:'Initiative',moxie:'Moxie',senses:'Senses',defenses:'Defences',conditions:'Conditions',shortrest:'Short rest',longrest:'Long rest',manage:'Manage character',item:'Item',additem:'Add items',action:'Action',feature:'Class feature',trait:'Racial trait',origin:'Origin',feat:'Feat',addfeat:'Add feat',res:'Limited use',addres:'Add tracker',profs:'Proficiencies',newmission:'Mission completed',settings:'Settings',appearance:'Appearance'};
+const PANEL_T={addcur:'Add currency',curtx:'Currency',curedit:'Edit currency',log:'Game log',ability:'Ability',save:'Saving throw',saveinfo:'Saving throws',skill:'Skill',skillinfo:'Skills',hp:'HP management',tension:'Tension die',dp:'Determination',prof:'Proficiency bonus',speed:'Speed',ac:'Armour class',init:'Initiative',moxie:'Moxie',senses:'Senses',defenses:'Defences',conditions:'Conditions',shortrest:'Short rest',longrest:'Long rest',manage:'Manage character',item:'Item',additem:'Add items',action:'Action',feature:'Class feature',trait:'Racial trait',origin:'Origin',feat:'Feat',addfeat:'Add feat',res:'Limited use',addres:'Add tracker',profs:'Proficiencies',newmission:'Mission completed',settings:'Settings',appearance:'Appearance'};
 function renderSide(){const {k,a}=UI.panel;$('side-t').textContent=PANEL_T[k]||'';const f=PANELS[k]||PANELS.log;$('side-body').innerHTML=f(a)}
 const btn=(label,fn,args=[],cls='btn')=>`<button class="${cls}" ${on(fn,...args)}>${label}</button>`;
 const rollBtn=(label,fn,...args)=>`<button class="btn pri" ${on(fn,...args)}>${label}</button>`;
@@ -2802,7 +2830,19 @@ longrest(){const bonus=Math.max(D.m.con,D.prof);let heal=`${D.lvl}d${D.hdie} + $
  <h3>Resets</h3>${resets.length?resets.map(r=>`<div class="kv"><span>${esc(r.name)}</span><b>${r.used?'Recovers '+r.used:'Full'}</b></div>`).join(''):'<p class="muted">No trackers to reset.</p>'}
  <div class="panel-actions">${D.hp<1?'':btn('Take long rest','takeLongRest',[],'btn pri')}</div>`},
 
-newmission(){const mres=D.res.filter(r=>r.reset==='mission');return`<h2>Mission completed</h2><p>Resets anything that works once per mission${C.cls==='scientist'?', and sets your Eureka points to '+(D.lvl>=5?Math.floor(D.prof/2)+' (Casual Genius)':'0 (unspent Eureka is lost between missions)'):''}.</p>
+addcur(){return`<h2>Add currency</h2><p class="rule">One entry per currency. Use it for coins, credits or anything else a world trades in.</p>
+ <div class="lbl">Name</div><input id="cu-n" placeholder="Kigali Marks" style="margin-bottom:8px"><div class="lbl">Where it's from (optional)</div><input id="cu-w" placeholder="Taren'Kai" style="margin-bottom:8px">
+ <div class="lbl">Starting amount</div><input id="cu-a" type="number" min="0" step="1" value="0"><div class="panel-actions"><button class="btn pri" onclick="addCur()">Add currency</button></div>`},
+curtx(a){const c=(C.cur||[]).find(x=>x.id===a.id);if(!c)return'<p class="muted">Currency not found.</p>';const earn=a.m==='earn';
+ return`<h2>${earn?'Earn':'Spend'} ${esc(c.n)}</h2><p class="rule">Balance: <b>${c.a.toLocaleString()}</b></p>
+ <div class="lbl">Amount</div><input id="ct-a" type="number" min="1" step="1" placeholder="0" style="margin-bottom:8px"><div class="lbl">What for (optional)</div><input id="ct-n" placeholder="${earn?'Mission reward, sold loot':'Supplies, a bribe'}">
+ <div class="panel-actions"><button class="btn pri" onclick="curApply('${c.id}',${earn?1:-1})">${earn?'Add to balance':'Spend'}</button></div>`},
+curedit(id){const c=(C.cur||[]).find(x=>x.id===id);if(!c)return'<p class="muted">Currency not found.</p>';
+ return`<h2>${esc(c.n)}</h2><div class="lbl">Name</div><input value="${esc(c.n)}" onchange="curSet('${id}','n',this.value)" style="margin-bottom:8px"><div class="lbl">Where it's from</div><input value="${esc(c.w||'')}" onchange="curSet('${id}','w',this.value)" style="margin-bottom:8px">
+ <div class="lbl">Balance (changing this is logged as a correction)</div><input type="number" min="0" step="1" value="${c.a}" onchange="curSet('${id}','a',this.value)">
+ <div class="panel-actions">${btn('Delete this currency','removeCur',[id],'btn danger')}</div>`},
+newmission(){const mres=
+D.res.filter(r=>r.reset==='mission');return`<h2>Mission completed</h2><p>Resets anything that works once per mission${C.cls==='scientist'?', and sets your Eureka points to '+(D.lvl>=5?Math.floor(D.prof/2)+' (Casual Genius)':'0 (unspent Eureka is lost between missions)'):''}.</p>
  ${mres.map(r=>`<div class="kv"><span>${esc(r.name)}</span><b>Resets</b></div>`).join('')}<p class="rule">It doesn't heal you. Take a long rest separately if the GM says you've had one.</p>
  <div class="panel-actions">${btn('Mission completed','newMission',[],'btn pri')}</div>`},
 
@@ -2819,14 +2859,14 @@ manage(){const oo=(slot)=>{const cur=C.origins[slot];const other=C.origins[1-slo
  <p class="rule">Enter final scores including your race's +2 and any origin +1. Point buy is 27 points, or roll 4d6 and drop the lowest die.</p>
  ${D.race?`<p class="rule">${esc(D.race.n)}: ${esc(D.race.asi)}. Proficiencies: ${esc(D.race.prof)}.</p>`:''}
  ${C.cls==='soldier'&&D.lvl>=3?`<h3>Improved Critical weapon type</h3><select onchange="setVal('impCrit',this.value)"><option value="">Choose</option>${['common','sidearms','longarms','shotguns','bows','martial','jaffa'].map(k=>`<option ${C.impCrit===k?'selected':''}>${k}</option>`).join('')}</select>`:''}
- <h3>Class defaults</h3><p class="rule">Choosing a class ticks its saves and skills and fills proficiencies. Re-apply if you've cleared them.</p><div class="panel-actions" style="margin-top:0">${D.cls?btn('Re-apply '+D.cls.n+' defaults','applyClassDefaults',[],'btn sm'):''}</div>`},
+ <h3>Reset to class defaults</h3><p class="rule">Tick what you want put back to ${D.cls?esc(D.cls.n)+' ':''}defaults. Anything you leave unticked is not touched.</p>${D.cls?rsBox():'<p class="muted">Choose a class first.</p>'}`},
 
 item(id){const it=C.inv.find(i=>i.id===id);if(!it)return'<p class="muted">Item not found.</p>';
  let h=`<h2>${esc(it.n)}</h2><p class="rule">${esc(it.src||'Custom')} • Tech level ${it.tl??'-'}${it.kit?' • Base kit':''}</p>${it.d?`<p>${esc(it.d)}</p>`:''}`;
  if(it.w){h+=`<h3>Attacks</h3>`+it.w.modes.map((md,mi)=>{const s=modeStats(it,mi);return`<div class="kv"><span>${esc(md[0])} • ${esc(s.rng||'1m')} • ${esc(s.dt)}</span><span style="display:flex;gap:5px"><button class="rbtn" ${on('rollAttack',id,mi)}>${sgn(s.hit)}</button>${s.dmgExpr!=='0'?`<button class="rbtn" ${on('rollWeaponDmg',id,mi,false)}>${esc(s.dmgExpr)}</button><button class="rbtn" title="Critical damage" ${on('rollWeaponDmg',id,mi,true)}>Crit</button>`:''}</span></div>`}).join('');
   if(it.w.sp)h+=`<p class="rule" style="margin-top:8px">${esc(it.w.sp)}</p>`}
  if(it.a)h+=`<h3>Armour</h3><div class="kv"><span>Type</span><b>${it.a.kind==='addon'?'Add-on':it.a.kind}</b></div><div class="kv"><span>AC</span><b>${it.a.kind==='addon'?'+'+it.a.ac:it.a.ac+(it.a.kind==='light'?' + DEX':'')}</b></div>${it.a.str?`<div class="kv"><span>Strength needed</span><b>${it.a.str}</b></div>`:''}<div class="kv"><span>Loadout</span><b>${it.a.kind==='addon'?(it.a.load?it.a.load:'0'):it.a.load+' + STR'}</b></div>${it.a.stealth?'<div class="kv"><span>Stealth</span><b>Disadvantage</b></div>':''}`;
- h+=`<div class="panel-actions">${(it.w||it.a)?btn(it.eq?'Unequip':'Equip','toggleEquip',[id]):''}</div>`;
+ h+=`<div class="panel-actions">${btn(isEq(it)?'Unequip':'Equip','toggleEquip',[id])}</div>`;
  h+=custBlock('item-'+id,`${it.w?`<div class="fgrid"><div><div class="lbl">Proficient</div><select onchange="setItem('${id}','prof',this.value)">${[['auto','Automatic ('+(weaponProf(it.w.pc)?'yes':'no')+')'],['yes','Yes'],['no','No']].map(([v,l])=>`<option value="${v}" ${it.prof===v?'selected':''}>${l}</option>`).join('')}</select></div>
    <div><div class="lbl">Proficiency group</div><select onchange="setItemW('${id}','pc',this.value)">${['common','bows','sidearms','longarms','shotguns','martial','jaffa','gunnery','explosives'].map(k=>`<option ${it.w.pc===k?'selected':''}>${k}</option>`).join('')}</select></div></div>`:''}
   <div class="fgrid" style="margin-top:${it.w?8:0}px"><div><div class="lbl">Name</div><input value="${esc(it.n)}" onchange="setItem('${id}','n',this.value)"></div><div><div class="lbl">Quantity</div><input type="number" min="0" value="${it.qty||1}" onchange="setItem('${id}','qty',+this.value)"></div>
@@ -2843,7 +2883,7 @@ additem(){const q=UI.addq.toLowerCase(),t=UI.addt;const list=allCatalog().filter
  <div><div class="lbl">Bulk</div><input id="ci-b" type="number" value="1"></div>
  <div id="ci-w" class="hidden"><div class="lbl">Damage</div><input id="ci-d" placeholder="1d8"></div>
  <div id="ci-a" class="hidden"><div class="lbl">AC</div><input id="ci-ac" type="number" value="11"></div>
- <div id="ci-k" class="hidden"><div class="lbl">Armour type</div><select id="ci-ak"><option value="light">Light</option><option value="heavy">Heavy</option><option value="addon">Add-on (adds to AC)</option></select></div></div>
+ <div id="ci-k" class="hidden"><div class="lbl">Armour type</div><select id="ci-ak"><option value="light">Light</option><option value="heavy">Heavy</option><option value="addon">Add-on (adds to AC)</option></select></div></div>${bulkHint()}
  <div class="lbl">Description</div><textarea id="ci-desc" rows="2"></textarea><div class="panel-actions"><button class="btn pri" onclick="addCustomItem()">Add custom item</button></div>
  </div><h3>Items list</h3>
  <input id="addq" placeholder="Search: sidearm, med kit, staff..." value="${esc(UI.addq)}" oninput="UI.addq=this.value;renderAddList()">
@@ -3319,7 +3359,7 @@ function addCustomItemOld(){
 const n=$('ci-n').value.trim();if(!n)return toast('Give the item a name');const t=$('ci-t').value,dmg=$('ci-d').value.trim()||'1d6';
  C.inv.push({id:uid(),n,t,src:'Custom',tl:2,b:+$('ci-b').value||0,qty:1,kit:false,eq:t==='weapon',notes:'',d:$('ci-desc').value,
   w:t==='weapon'?{modes:[['Attack','ranged',dmg,'Piercing','',0]],pc:'common'}:null,a:null,prof:'auto',ammo:null});commit(false);toast(n+' added');$('ci-n').value=''}
-function toggleEquip(id){const it=C.inv.find(i=>i.id===id);if(!it)return;it.eq=!it.eq;
+function toggleEquip(id){const it=C.inv.find(i=>i.id===id);if(!it)return;it.eq=!isEq(it);
  if(it.eq&&it.a&&it.a.kind!=='addon')C.inv.forEach(o=>{if(o!==it&&o.a&&o.a.kind!=='addon')o.eq=false});commit()}
 function setItem(id,k,v){const it=C.inv.find(i=>i.id===id);if(it){it[k]=v;commit()}}
 function setItemW(id,k,v){const it=C.inv.find(i=>i.id===id);if(it&&it.w){it.w[k]=v;commit()}}
@@ -3333,13 +3373,43 @@ function toggleKit(k){C.kit[k]=C.kit[k]===false;if(k==='3 Uniforms')C.uniforms=C
 function ammo(id,d){const it=C.inv.find(i=>i.id===id);if(!it||!it.w.cap)return;const bw=it.w.pc==='bows',cur=it.ammo??it.w.cap;it.ammo=d===0?(bw?Math.max(it.w.cap,cur):it.w.cap):clamp(cur+d,0,bw?9999:it.w.cap);commit(false)}
 
 // feats
-function addFeat(){const n=$('nf-n').value.trim();if(!n)return toast('Give the feat a name');C.feats.push({id:uid(),name:n,cat:$('nf-c').value,mp:+$('nf-m').value||0,desc:$('nf-d').value});
+function addFeat(){const n=$('nf-n').value.trim();if(!n)return toast('Give the feat a name');const cost=D.lvl>=5?(+$('nf-m').value||0):0;if(cost>D.mpAvail)return toast('Not enough MP. That feat costs '+cost+' and you have '+D.mpAvail);const fid=uid();C.feats.push({id:fid,name:n,cat:$('nf-c').value,mp:cost,desc:$('nf-d').value});mpLog(fid,n,cost);
  if(/improved initiative/i.test(n))C.impInit=true;if(/improved moxie/i.test(n))C.impMoxie=true;UI.panel={k:'log'};commit()}
-function setFeat(id,k,v){const f=C.feats.find(x=>x.id===id);if(f){f[k]=v;commit()}}
-function learnFeat(name){const b=FEATS.find(x=>x.n===name);if(!b)return;
- C.feats.push({id:uid(),name:b.n,cat:b.cat,mp:b.mp,desc:b.d,t:b.t});commit(false);toast(b.n+' learned');
+function setFeat(id,k,v){const f=C.feats.find(x=>x.id===id);if(f){if(k==='mp'){v=Math.max(0,+v||0);if(v-(+f.mp||0)>D.mpAvail){toast('Not enough MP');return commit()}mpCost(id,v)}f[k]=v;commit()}}
+function learnFeat(name){const b=FEATS.find(x=>x.n===name);if(!b)return;const cost=D.lvl>=5?(+b.mp||0):0;
+ if(cost>D.mpAvail)return toast('Not enough MP. '+b.n+' costs '+cost+' and you have '+D.mpAvail);
+ const fid=uid();C.feats.push({id:fid,name:b.n,cat:b.cat,mp:cost,desc:b.d,t:b.t});mpLog(fid,b.n,cost);commit(false);toast(b.n+' learned'+(cost?' (-'+cost+' MP)':''));
  if(UI.panel.k==='addfeat')renderFeatList();else if(UI.panel.k==='featinfo')renderSide()}
-function removeFeat(id){C.feats=C.feats.filter(x=>x.id!==id);UI.panel={k:'log'};commit()}
+function mpLog(id,n,c){if(!C.mp.log)C.mp.log=[];C.mp.log.push({id,n,c:+c||0,t:Date.now(),r:null})}
+function mpCost(id,c){const e=(C.mp.log||[]).find(x=>x.id===id&&!x.r);if(e)e.c=c}
+function mpRefund(id){const f=C.feats.find(x=>x.id===id);if(!f||f.slot)return;if(!C.mp.log)C.mp.log=[];let e=C.mp.log.find(x=>x.id===id&&!x.r);if(!e){e={id,n:f.name,c:+f.mp||0,t:null,r:null};C.mp.log.push(e)}e.r=Date.now()}
+function mpWhen(t){if(!t)return'earlier (time not recorded)';try{return new Date(t).toLocaleString('en-AU',{timeZone:'Australia/Melbourne',day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true,timeZoneName:'short'})}catch(e){return new Date(t).toLocaleString()}}
+function setMPAwarded(v){v=Math.max(0,Math.floor(+v||0));if(v<D.featMP){toast('You have already spent '+D.featMP+' MP. Refund a feat first.');return commit()}C.mp.earned=v;commit()}
+function mpHtml(){const E=+C.mp.earned||0,log=C.mp.log||[];
+ const old=C.feats.filter(f=>!f.slot&&(+f.mp||0)>0&&!log.some(e=>e.id===f.id&&!e.r)).map(f=>({n:f.name,c:+f.mp,t:null,r:null}));
+ const rows=[...log.filter(e=>e.c>0||e.r),...old].sort((a,b)=>(b.t||0)-(a.t||0));
+ const row=e=>`<div class="kv" style="align-items:flex-start"><span><b style="color:var(--text);font-weight:600">${esc(e.n)}</b><small style="display:block;color:var(--text3)">Bought ${esc(mpWhen(e.t))}</small>${e.r?`<small style="display:block;color:var(--text3)">Refunded ${esc(mpWhen(e.r))}</small>`:''}</span><b style="white-space:nowrap;${e.r?'color:var(--text3);text-decoration:line-through':''}">${e.c} MP</b></div>`;
+ return`<div class="sec">Mission points</div><div class="fgrid" style="grid-template-columns:repeat(3,1fr)"><div><div class="lbl">MP awarded</div><input type="number" min="0" value="${E}" onchange="setMPAwarded(this.value)"></div>
+  <div><div class="lbl">MP spent</div><input disabled value="${D.featMP}"></div><div><div class="lbl">MP available</div><input disabled value="${D.mpAvail}"></div></div>
+  <p class="rule">${D.lvl>=5?'Type in the MP your GM awards you. Buying a feat spends its cost, and removing the feat gives it back.':'Mission points start at level 5. Feats learned before then are free.'}</p>
+  <details ${UI.mpOpen?'open':''} ontoggle="UI.mpOpen=this.open" style="margin-top:8px"><summary style="cursor:pointer;font-weight:600;color:var(--acc2);padding:6px 0">Feat purchase history (${rows.length})</summary>${rows.length?rows.map(row).join(''):'<p class="muted">No feats bought yet.</p>'}</details>`}
+const RS_OPTS=[['saves','Saving throws','Back to the two your class gets'],['skills','Skills','Only your class and origin skills stay ticked'],['profs','Armour, weapons and tools','Back to your class list (languages are never changed)'],['picks','Class feat picks','Clears the picks you made so you can choose again'],['bought','Bought feats','Removes them and gives the MP back'],['uses','Ability uses','Refills every use counter']];
+function rsBox(){const s=UI.rs||(UI.rs={saves:1,skills:1,profs:1});const all=RS_OPTS.every(o=>s[o[0]]),n=RS_OPTS.filter(o=>s[o[0]]).length;
+ return`<label class="frow"><input type="checkbox" ${all?'checked':''} onchange="rsAll(this.checked)"><b>Everything</b></label>`+RS_OPTS.map(([k,l,d])=>`<label class="frow" style="align-items:flex-start;margin-left:18px"><input type="checkbox" ${s[k]?'checked':''} onchange="rsSet('${k}',this.checked)"><span>${l}<small style="display:block;color:var(--text3)">${d}</small></span></label>`).join('')+`<div class="panel-actions"><button class="btn pri" ${n?'':'disabled'} onclick="applyReset()">Reset ticked</button></div>`}
+function rsSet(k,v){(UI.rs||(UI.rs={}))[k]=v?1:0;renderSide()}
+function rsAll(v){UI.rs={};RS_OPTS.forEach(o=>UI.rs[o[0]]=v?1:0);renderSide()}
+function applyReset(){const c=CLASSES[C.cls];if(!c)return;const s=UI.rs||{},p=[];
+ if(s.bought&&C.feats.some(f=>!f.slot)&&!confirm('This removes every bought feat and gives the MP back. Continue?'))return;
+ if(s.saves){C.saveProf={};c.saves.forEach(k=>C.saveProf[k]=true);p.push('saving throws')}
+ if(s.skills){C.skillProf={};c.skills.forEach(k=>C.skillProf[k]=1);C.origins.forEach(o=>{const sk=ORIGINS[o]&&ORIGINS[o].sk;if(sk)C.skillProf[sk]=1});p.push('skills')}
+ if(s.profs){const l=C.profs.languages,u=upgradeProfs({armor:c.armor,weapons:c.weapons,tools:c.tools,languages:l.join(', ')});u.languages=l.length?l:u.languages;C.profs=u;p.push('proficiencies')}
+ if(s.picks){C.feats=C.feats.filter(f=>!f.slot);p.push('class picks')}
+ if(s.bought){C.feats.filter(f=>!f.slot).forEach(f=>mpRefund(f.id));C.feats=C.feats.filter(f=>f.slot);p.push('bought feats')}
+ if(s.uses){C.res={};p.push('ability uses')}
+ if(!p.length)return toast('Tick something first');
+ commit();toast('Reset: '+p.join(', '))}
+function removeFeat(id){mpRefund(id);C.feats=C.feats.filter(x=>x.id!==id);UI.panel={k:'log'};commit()}
+
 
 // rolls
 function rollAbility(k){rollD20(ABN(k),'check',D.m[k],{ab:k})}
