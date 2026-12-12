@@ -1090,11 +1090,12 @@ body.skin-forest .box.hp::after{display:block;content:"";position:absolute;inset
 
 <div id="app" class="hidden" data-view="sheet">
   <nav class="viewtabs" id="viewtabs"><div class="vtabs" id="vtabs"></div><div class="vright">
-      <span class="savestat" id="savestat" onclick="saveNow()" title="Click to save now"></span>
+      <button type="button" style="background:transparent;border:0;font-size:12px" class="savestat" id="savestat" onclick="saveNow(true)" title="Click to save now"></button>
       <button class="btn sm" onclick="openPanel('log')">Game log</button>
       <button class="btn sm icobtn" onclick="openPanel('settings')" aria-label="Settings" title="Settings"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
       <button class="btn sm" onclick="handleLogout()">Log out</button>
   </div></nav>
+  <details id="gm61" class="hidden" style="background:#0c1826;color:#deebf6;padding:8px 14px;font:13px/1.5 system-ui"><summary style="cursor:pointer"><b>Party health</b> · <span id="stamp61"></span></summary><div id="party61" style="display:flex;gap:12px;overflow:auto;padding:8px 0"></div></details>
   <header class="topbar" id="topbar">
     <div class="who" onclick="openPanel('manage')" title="Manage character">
       <div class="portrait" id="h-portrait" role="button" tabindex="0" title="View portrait" onclick="openPortrait(event)" onkeydown="if(event.key==='Enter')openPortrait(event)"></div>
@@ -1749,7 +1750,7 @@ function normalise(c){const n=newChar();const o=Object.assign(n,c||{});
 function upgradeProfs(p){const fresh=newChar().profs;if(!p)return fresh;
  if(p.weapons&&typeof p.weapons==='object'&&!Array.isArray(p.weapons))
   return{armorLight:!!p.armorLight,armorHeavy:!!p.armorHeavy,weapons:Object.assign({...fresh.weapons},p.weapons),
-   tools:Array.isArray(p.tools)?p.tools:[],languages:Array.isArray(p.languages)&&p.languages.length?p.languages:['English'],other:p.other||''};
+   tools:Array.isArray(p.tools)?p.tools:[],languages:Array.isArray(p.languages)?p.languages:['English'],other:p.other||''};
  // old shape: armor/weapons/tools were free text, languages was a comma string
  const out={armorLight:false,armorHeavy:false,weapons:{...fresh.weapons},tools:[],languages:[],other:''};
  const at=(p.armor||'').toLowerCase();out.armorLight=/light/.test(at);out.armorHeavy=/heavy/.test(at);
@@ -2629,8 +2630,8 @@ h+=filters([['type','Action type'],['cat','Category'],['az','A to Z'],['custom',
 function ta(path,label,ph,rows=5){const v=path.split('.').reduce((o,k)=>o?.[k],C)||'';return`<div class="sec">${label}</div><textarea rows="${rows}" placeholder="${esc(ph)}" oninput="setField('${path}',this.value)">${esc(v)}</textarea>`}
 function tabBackground(){return ta('bg.traits','Personality traits','How do they act? What do people notice first?',3)+ta('bg.ideals','Ideals','What do they believe in?',2)+ta('bg.bonds','Bonds','Who or what do they care about?',2)+ta('bg.flaws','Flaws','Weaknesses, vices, blind spots.',2)+ta('bg.appearance','Appearance','Physical description and distinguishing features.',3)+ta('bg.allies','Allies & organisations','Contacts, factions, standing.',3)+ta('bg.story','Backstory','Where did they come from? Why the Phoenix Site?',6)}
 function notesUpgrade(){const N=C.notes=C.notes||{};if(Array.isArray(N.tabs)&&N.tabs.length)return;
- N.tabs=[];if(N.session)N.tabs.push({id:uid(),t:'Session notes',b:N.session});if(N.general)N.tabs.push({id:uid(),t:'Other notes',b:N.general});
- if(!N.tabs.length)N.tabs.push({id:uid(),t:'Notes',b:''});delete N.session;delete N.general}
+ N.tabs=[];if(N.session)N.tabs.push({id:'legacy-session',t:'Session notes',b:N.session});if(N.general)N.tabs.push({id:'legacy-general',t:'Other notes',b:N.general});
+ if(!N.tabs.length)N.tabs.push({id:'legacy-notes',t:'Notes',b:''});delete N.session;delete N.general}
 function noteCur(){const a=C.notes.tabs;return a.find(x=>x.id===UI.noteTab)||a[0]}
 function tabNotes(){notesUpgrade();const a=C.notes.tabs,cur=noteCur(),i=a.indexOf(cur);
  return`<div class="ntabs">${a.map(x=>`<button class="${x.id===cur.id?'on':''}" ${on('noteSel',x.id)}>${esc(x.t||'Untitled')}</button>`).join('')}<button ${on('noteAdd')} title="New note tab">+</button></div>
@@ -2696,7 +2697,7 @@ function ago(t){const s=Math.round((Date.now()-t)/1000);return s<60?'just now':s
 
 const PANELS={
 settings(){return`<h2>Settings</h2>
- ${isGM?`<div class="res"><div class="rn" ${on('showPicker')}><b>Characters</b><small>See or switch to any player's sheet</small></div></div>`:''}
+ ${isGM&&!offline?`<div class="res"><div class="rn" ${on('showPicker')}><b>Characters</b><small>See or switch to any player's sheet</small></div></div>`:''}
  ${isGM&&viewOwner?`<h3>Wrist device for this character</h3>${deviceRow('addresses','Addresses tab','Portal addresses their wrist device can dial (on by default)')}${deviceRow('archive','Archive tab',"Shows the Rala'Kethara archive inside their sheet")}${deviceRow('shield',"Oma'thala tab",'Furling armshield: three symbol buttons')}${deviceRow('images','Images tab','Their own photos, plus anything you share with them')}<h3>Sheet</h3>`:''}
  <div class="res"><div class="rn" ${on('openPanel','appearance')}><b>Change sheet appearance</b><small>Colour theme, background, night mode</small></div></div>
  <div class="res"><div class="rn" ${on('openPanel','profs')}><b>Proficiencies &amp; training</b><small>Armour, weapons, tools, languages</small></div></div>
@@ -2879,7 +2880,7 @@ item(id){const it=C.inv.find(i=>i.id===id);if(!it)return'<p class="muted">Item n
  return h},
 
 additem(){const q=UI.addq.toLowerCase(),t=UI.addt;const list=allCatalog().filter(c=>(t==='all'||c.t===t)&&(!q||c.n.toLowerCase().includes(q)||(c.d||'').toLowerCase().includes(q)));
- return`<h2>Add items</h2><button class="btn ${UI.custOpen?'on':''}" ${on('toggleCust')}>Add a custom item</button><div class="${UI.custOpen?'':'hidden'}" style="margin-top:10px"><p class="rule">Something you found or were given that you would like to add to your inventory</p>
+ return`<h2>Add items</h2><button class="btn ${UI.customItem?'on':''}" ${on('toggleCust')}>Add a custom item</button><div class="${UI.customItem?'':'hidden'}" style="margin-top:10px"><p class="rule">Something you found or were given that you would like to add to your inventory</p>
  <div class="fgrid"><div><div class="lbl">Name</div><input id="ci-n"></div><div><div class="lbl">Type</div><select id="ci-t" onchange="ciType()"><option value="gear">Gear</option><option value="weapon">Weapon</option><option value="armor">Armour</option><option value="trinket">Trinket</option><option value="other">Other</option></select></div>
  <div><div class="lbl">Bulk</div><input id="ci-b" type="number" value="1"></div>
  <div id="ci-w" class="hidden"><div class="lbl">Damage</div><input id="ci-d" placeholder="1d8"></div>
@@ -3259,20 +3260,26 @@ function loadBgImage(ev){const f=ev.target.files[0];if(!f)return;const img=new I
 function setScore(k,v){C.scores[k]=clamp(parseInt(v)||1,1,30);commit()}
 function adjScore(k,d){setScore(k,C.scores[k]+d)}
 function toggleSaveProf(k){C.saveProf[k]=!C.saveProf[k];commit()}
-function cycleSkill(n){C.skillProf[n]=((+C.skillProf[n]||0)+1)%3;commit()}
-function setSkillProf(n,v){C.skillProf[n]=v;commit()}
+function cycleSkill(n){C.skillProf[n]=((+C.skillProf[n]||0)+1)%3;delete (C.grantedSkills||{})[n];commit()}
+function setSkillProf(n,v){C.skillProf[n]=v;delete (C.grantedSkills||{})[n];commit()}
 function setSkillAbil(n,v){if(v)C.skillAbil[n]=v;else delete C.skillAbil[n];commit()}
 function toggleFlag(k){C[k]=!C[k];commit()}
 function setLevel(v){C.level=clamp(parseInt(v)||1,1,20);commit()}
 function lvlAdj(d){setLevel((+C.level||1)+d)}
-function setRace(v){C.race=v;C.origins=C.origins.map(o=>ORIGINS[o]?.req&&!ORIGINS[o].req.includes(v)?'':o);commit()}
-function setClass(v){const first=!C.cls;C.cls=v;if(v)applyClassDefaults(true);else commit()}
+function syncGranted(){
+ const grants=C.grantedSkills||(C.grantedSkills={});
+ const wanted=new Set([...(CLASSES[C.cls]?.skills||[]),...C.origins.map(o=>ORIGINS[o]?.sk).filter(Boolean)]);
+ for(const k of Object.keys(grants))if(!wanted.has(k)){if(C.skillProf[k]===1)delete C.skillProf[k];delete grants[k]}
+ for(const k of wanted)if(!C.skillProf[k]){C.skillProf[k]=1;grants[k]=true}
+}
+function setRace(v){C.race=v;C.origins=C.origins.map(o=>ORIGINS[o]?.req&&!ORIGINS[o].req.includes(v)?'':o);syncGranted();commit()}
+function setClass(v){const first=!C.cls;C.cls=v;syncGranted();if(v)applyClassDefaults(true);else commit()}
 function applyClassDefaults(quiet){const c=CLASSES[C.cls];if(!c)return;C.saveProf={};c.saves.forEach(k=>C.saveProf[k]=true);
- c.skills.forEach(s=>{if(!C.skillProf[s])C.skillProf[s]=1});
+ syncGranted();
  const upg=upgradeProfs({armor:c.armor,weapons:c.weapons,tools:c.tools,languages:C.profs.languages.join(', ')});
  upg.languages=C.profs.languages.length?C.profs.languages:upg.languages;C.profs=upg;
  commit();if(!quiet)toast(c.n+' defaults applied')}
-function setOrigin(slot,v){C.origins[slot]=v;const o=ORIGINS[v];if(o&&o.sk&&!C.skillProf[o.sk])C.skillProf[o.sk]=1;commit()}
+function setOrigin(slot,v){C.origins[slot]=v;syncGranted();commit()}
 function loadPortrait(ev){const f=ev.target.files[0];if(!f)return;const img=new Image();const url=URL.createObjectURL(f);
  img.onload=()=>{const s=640,cv=document.createElement('canvas');const r=Math.min(1,s/Math.max(img.width,img.height));cv.width=Math.round(img.width*r);cv.height=Math.round(img.height*r);
   cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);C.portrait=cv.toDataURL('image/jpeg',.85);URL.revokeObjectURL(url);commit()};img.src=url}
@@ -3348,7 +3355,7 @@ function newMission(){resetRes(['mission']);if(C.cls==='scientist')C.eureka=D.lv
 // inventory
 function addCatItem(n){const ex=invByCat(n);if(ex){ex.qty=(ex.qty||1)+1;commit(false);renderSide();return}
  const it=itemFromCat(n);if(!it)return;if(it.a&&!C.inv.some(i=>i.eq&&i.a&&i.a.kind!=='addon'&&it.a.kind!=='addon'))it.eq=true;if(it.w)it.eq=true;C.inv.push(it);commit(false);renderSide();toast(n+' added');}
-function toggleCust(){UI.custOpen=!UI.custOpen;renderSide()}
+function toggleCust(){UI.customItem=!UI.customItem;renderSide()}
 function ciType(){
 const t=$('ci-t').value;$('ci-w').classList.toggle('hidden',t!=='weapon');$('ci-a').classList.toggle('hidden',t!=='armor');$('ci-k').classList.toggle('hidden',t!=='armor')}
 function addCustomItem(){const n=$('ci-n').value.trim();if(!n)return toast('Give the item a name');const t=$('ci-t').value,dmg=($('ci-d').value||'').trim()||'1d6';
@@ -3420,7 +3427,7 @@ function rsAll(v){UI.rs={};RS_OPTS.forEach(o=>UI.rs[o[0]]=v?1:0);renderSide()}
 function applyReset(){const c=CLASSES[C.cls];if(!c)return;const s=UI.rs||{},p=[];
  if(s.bought&&C.feats.some(f=>!f.slot)&&!confirm('This removes every bought feat and gives the MP back. Continue?'))return;
  if(s.saves){C.saveProf={};c.saves.forEach(k=>C.saveProf[k]=true);p.push('saving throws')}
- if(s.skills){C.skillProf={};c.skills.forEach(k=>C.skillProf[k]=1);C.origins.forEach(o=>{const sk=ORIGINS[o]&&ORIGINS[o].sk;if(sk)C.skillProf[sk]=1});p.push('skills')}
+ if(s.skills){C.skillProf={};C.grantedSkills={};syncGranted();p.push('skills')}
  if(s.profs){const l=C.profs.languages,u=upgradeProfs({armor:c.armor,weapons:c.weapons,tools:c.tools,languages:l.join(', ')});u.languages=l.length?l:u.languages;C.profs=u;p.push('proficiencies')}
  if(s.picks){C.feats=C.feats.filter(f=>!f.slot);p.push('class picks')}
  if(s.bought){C.feats.filter(f=>!f.slot).forEach(f=>mpRefund(f.id));C.feats=C.feats.filter(f=>f.slot);p.push('bought feats')}
@@ -3438,7 +3445,7 @@ function rollInit(){const r=rollD20('Initiative','check',D.init,{ab:D.m.dex>=D.m
 function rollMoxie(){const r=rollD20('Moxie','check',D.moxie,{ab:D.m.int>=D.m.cha?'int':'cha'});UI.lastMoxie=r.total;renderCrow()}
 function rollTD(){const r=rollExpr('TD');logRoll('Tension die ('+C.tension+')','',r.total,r.text,'')}
 function rollPlain(title,expr){const r=rollExpr(expr);logRoll(title,'',r.total,r.text,'')}
-function rollAttack(id,mi){const it=C.inv.find(i=>i.id===id);const s=modeStats(it,mi);if(it.w.cap){if((it.ammo??it.w.cap)<=0)toast('Out of ammo. Reload first.');else it.ammo=(it.ammo??it.w.cap)-1}
+function rollAttack(id,mi){const it=C.inv.find(i=>i.id===id);const s=modeStats(it,mi);if(it.w.cap){if((it.ammo??it.w.cap)<=0)return toast('Out of ammo. Reload first.');else it.ammo=(it.ammo??it.w.cap)-1}
  const r=rollD20(it.n+(it.w.modes.length>1?' ('+it.w.modes[mi][0]+')':''),'attack',s.hit,{critOn:s.critOn});if(r.crit)toast('Critical hit! Roll crit damage from the item panel.');if(it.w.cap)commit(false)}
 function rollWeaponDmg(id,mi,crit){const it=C.inv.find(i=>i.id===id);const s=modeStats(it,mi);rollDamage(it.n,s.dmgExpr,crit)}
 function rollUnarmedHit(n,hit){rollD20(n,'attack',hit,{})}
@@ -3446,8 +3453,26 @@ function rollUnarmedDmg(n,dmg){rollDamage(n,dmg,false)}
 function clearLog(){UI.log=[];renderSide()}
 
 // backup
-function exportData(){const b=new Blob([JSON.stringify(C,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(C.name||'character').replace(/\s+/g,'-').toLowerCase()+'-phoenix.json';a.click();toast('Backup downloaded')}
-function importData(ev){const f=ev.target.files[0];if(!f)return;const r=new FileReader();r.onload=e=>{try{C=migrate(JSON.parse(e.target.result));applyTheme(C.theme);commit();toast('Backup restored')}catch(x){toast('That file couldn\'t be read')}};r.readAsText(f)}
+function exportData(){downloadSheet(payload60(JSON.parse(JSON.stringify(C))),'-phoenix')}
+function downloadSheet(obj,suffix){const b=new Blob([JSON.stringify(obj,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(obj.name||'character').replace(/\s+/g,'-').toLowerCase()+suffix+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);toast('Backup downloaded')}
+function importData(ev){
+ const f=ev.target.files[0];if(!f)return;ev.target.value='';
+ const old=C,priorReplace=replace60,r=new FileReader();
+ r.onerror=()=>toast('Cannot read backup');
+ r.onload=e=>{
+ if(old!==C||!started||pending)return toast('Reopen the backup after saving.');
+ try{
+ const d=JSON.parse(e.target.result);
+ const obj=x=>x&&typeof x==='object'&&!Array.isArray(x);
+ const legacy=obj(d)&&!d.v&&typeof d['f-name']==='string'&&'f-level' in d&&obj(d.scores);
+ if(!legacy&&!(obj(d)&&d.v===2&&typeof d.name==='string'&&Number.isInteger(d.level)&&d.level>=1&&d.level<=20&&obj(d.hp)&&obj(d.scores)&&Object.keys(newChar().scores).every(k=>Number.isFinite(d.scores[k]))&&['inv','feats','origins','conds'].every(k=>Array.isArray(d[k]))&&d.inv.every(it=>obj(it)&&typeof it.n==='string')&&obj(d.skillProf)))throw Error();
+ const candidate=migrate(d);
+ if(!confirm('Replace '+(C.name||'current character')+' with '+(candidate.name||'Unnamed')+' (level '+candidate.level+')? A backup of the current sheet will download first.'))return;
+ downloadSheet(payload60(JSON.parse(JSON.stringify(C))),'-before-restore');
+ replace60=true;C=candidate;notesUpgrade();UI.panel={k:'log'};UI.tab='weapons';applyTheme(C.theme);commit();toast('Backup loaded')
+ }catch{replace60=priorReplace;C=old;applyTheme(C.theme);D=derive();renderMain();renderSide();toast('Invalid backup. Character unchanged.')}
+ };r.readAsText(f)
+}
 
 // ============================================================
 // CLOUD: login + save/load (Supabase)
@@ -3465,14 +3490,50 @@ async function handleLogin(){if(!sb)return loginMsg('This copy of the file isn\'
  loginMsg('Checking...');const{error}=await sb.auth.signInWithPassword({email,password});if(error)loginMsg(esc(error.message))}
 async function handleSignup(){if(!sb)return loginMsg('This copy of the file isn\'t connected to the cloud (the anon key is missing or wrong). Sign up won\'t work until that\'s fixed.');const email=$('login-email').value.trim(),password=$('login-pass').value;if(!email||!password)return loginMsg('Enter an email and password.');
  loginMsg('Creating account...');const{data,error}=await sb.auth.signUp({email,password});if(error)return loginMsg(esc(error.message));if(!data.session)loginMsg('Account created. Check your email to confirm, then log in.')}
-async function handleLogout(){if(started)await saveNow();if(sb)await sb.auth.signOut();else location.reload()}
+async function handleLogout(){if(started&&!(await leaveSheet()))return;if(sb)await sb.auth.signOut();else location.reload()}
 
-function startApp(row){C=migrate(row?row.sheet_data:null);if(!C.inv.length&&(!row||!row.sheet_data))C.inv=starterKit();applyTheme(C.theme);D=derive();
+// Keep persisted data separate from display defaults. Never migrate an unknown format on save.
+let original60=null,replace60=false;
+const same60=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function merge60(raw,base,next){
+ if(same60(base,next))return raw;
+ if(Array.isArray(next)&&Array.isArray(base)&&Array.isArray(raw)){
+  const byId=new Map(base.map((v,i)=>[v?.id,i]));
+  return next.map((v,i)=>{
+   const j=v?.id!=null?byId.get(v.id):i;
+   return j==null||j>=raw.length?v:merge60(raw[j],base[j],v)
+  })
+ }
+ const plain=v=>v&&typeof v==='object'&&!Array.isArray(v);
+ if(!plain(base)||!plain(next)||!plain(raw))return next;
+ const out={...raw};
+ for(const k of new Set([...Object.keys(base),...Object.keys(next)])){
+  if(same60(base[k],next[k]))continue;
+  if(!Object.hasOwn(next,k))delete out[k];
+  else Object.defineProperty(out,k,{value:merge60(raw[k],base[k],next[k]),writable:true,enumerable:true,configurable:true})
+ }
+ return out
+}
+function payload60(next){
+ if(replace60||!original60)return next;
+ return merge60(original60,JSON.parse(baseline),next)
+}
+function startApp(row){
+ const raw=row?.sheet_data;
+ const empty=raw==null||typeof raw==='object'&&!Array.isArray(raw)&&!Object.keys(raw).length;
+ if(!empty&&(raw.v!==2||!raw.scores||!raw.hp||!Array.isArray(raw.inv)||!Array.isArray(raw.feats))){
+ entering=false;alert('This existing sheet uses an older, incomplete or unrecognised format. Opening stopped to protect it. No data saved.');return
+ }
+ original60=empty?null:structuredClone(raw);replace60=false;
+ C=migrate(structuredClone(raw??null));if(empty)C.inv=starterKit();
+ notesUpgrade();
+ beginSheet(row);applyTheme(C.theme);D=derive();
  $('login-screen').classList.add('hidden');$('picker-screen').classList.add('hidden');$('app').classList.remove('hidden');started=true;UI.open=isWide();UI.tab='weapons';UI.panel={k:'log'};initDevice(row);
- renderMain();applySide();renderSide();setSaveStat(offline?'Offline':'Saved');loadCampaignItems()}
+ renderMain();applySide();renderSide();status59();if(dirty&&!manualGM()&&!conflict)setSaveStat('Draft · click to save');loadCampaignItems();if(manualGM()){draw61();poll61()}}
 
 async function enterSheetFor(user){if(started||entering)return;entering=true;meId=user.id;loginMsg('Checking your access...');
  const prof=await sb.from('profiles').select('role').eq('id',user.id).single();
+ if(prof.error||!prof.data){entering=false;return loginMsg('Cannot verify your role. Reload to retry.')}
  isGM=!prof.error&&prof.data&&prof.data.role==='gm';
  if(isGM){showPicker();return}
  loginMsg('Loading character...');
@@ -3481,25 +3542,140 @@ async function enterSheetFor(user){if(started||entering)return;entering=true;meI
  charId=row.id;startApp(row)}
 
 // ---- GM: character picker ----
-async function showPicker(){if(started)await saveNow();started=false;$('app').classList.add('hidden');$('login-screen').classList.add('hidden');$('picker-screen').classList.remove('hidden');
+async function showPicker(){if(started&&!(await leaveSheet()))return;started=false;$('app').classList.add('hidden');$('login-screen').classList.add('hidden');$('picker-screen').classList.remove('hidden');
  $('picker-msg').textContent='Loading characters...';
- const{data,error}=await sb.from('characters').select('*').order('updated_at',{ascending:false});
- if(error){$('picker-msg').textContent='Couldn\'t load characters: '+error.message;return}
- $('picker-msg').textContent=data.length?'':'No characters yet.';
- $('picker-list').innerHTML=data.map(r=>`<button class="pickrow" onclick="openCharacter('${r.id}')"><div class="pn"><b>${esc(r.name||'Unnamed Character')}</b><small>${esc(r.class_name||'No class')} • Level ${r.level||1} • Saved ${ago(new Date(r.updated_at).getTime())}</small></div></button>`).join('')}
+ draw61();await poll61()}
+let polling61=false,party61=[],last61='',failure61=false;
+function hp61(r){
+ const h=r.health;if(!h||r.format!==2)return 'HP unavailable';
+ const lvl=clamp(+r.rank||1,1,20),cl=CLASSES[r.job],race=RACES[r.species],con=modOf(r.stats?.con??10);
+ const auto=cl?cl.hdie+con+(lvl-1)*(cl.lvlhp+con)+(race?.hp||0)+((r.sources||[]).some(n=>ORIGINS[n]?.hpl)?lvl:0):0;
+ const base=h.override!=null&&h.override!==''?+h.override:auto+(+h.mod||0);
+ const max=Math.max(1,r.fatigue>=4?Math.ceil(base/2):base),cur=h.cur==null?max:clamp(+h.cur,0,max);
+ const colour=h.dead||cur===0?'#ff827c':cur<max/2?'#ffd280':'#6be5bc';
+ const state=h.dead?' · Deceased':cur?'':h.stable?' · Stable':' · Death saves '+(+h.ds?.s||0)+' passed / '+(+h.ds?.f||0)+' failed';
+ return '<strong style="color:'+colour+'">'+cur+' / '+max+' HP</strong>'+(+h.temp>0?' + '+Number(h.temp)+' temp':'')+state+'<div style="margin-top:5px;background:#344356;border-radius:4px;height:4px"><div style="height:100%;border-radius:4px;background:'+colour+';width:'+100*cur/max+'%"></div></div>'
+}
+function draw61(){
+ if(!isGM||offline)return;
+ const stamp=failure61?'Refresh failed · last check '+(last61||'unavailable'):'Saved HP · checked '+last61;
+ const tag=r=>'<span style="display:block;padding:8px 10px;border-radius:6px;background:#122131;color:#e3edf6;font:13px/1.5 system-ui;text-align:left">'+hp61(r)+'</span>';
+ if(!started){
+ $('picker-msg').textContent=stamp+(party61.length?'':' · No data');
+ const html=party61.map(r=>'<button class="pickrow" onclick="openCharacter(\''+r.id+'\')"><span class="pn"><b>'+esc(r.name||'Unnamed Character')+'</b><small>'+esc(r.class_name||'No class')+' · Level '+(+r.level||1)+'</small></span>'+tag(r)+'</button>').join('');
+ if($('picker-list').dataset.markup!==html){$('picker-list').innerHTML=html;$('picker-list').dataset.markup=html}
+ }else{
+ const current=party61.find(r=>r.id===charId);
+ $('gm61').classList.remove('hidden');
+ $('stamp61').textContent=stamp+(current?' · '+(current.name||'Unnamed')+' · '+hp61(current).split('<div')[0].replace(/<[^>]+>/g,''):'')+(current&&current.updated_at!==revision?' · Sheet changed elsewhere. Reopen for latest edits.':'');
+ $('party61').innerHTML=party61.map(r=>'<div style="min-width:155px"><b>'+esc(r.name||'Unnamed')+'</b>'+tag(r)+'</div>').join('')
+ }
+}
+async function poll61(){
+ if(!sb||!isGM||offline||polling61||document.visibilityState==='hidden')return;
+ polling61=true;
+ try{
+ const {data,error}=await sb.from('characters').select('id,name,class_name,level,updated_at,format:sheet_data->v,health:sheet_data->hp,rank:sheet_data->level,job:sheet_data->cls,species:sheet_data->race,stats:sheet_data->scores,sources:sheet_data->origins,fatigue:sheet_data->exh').order('name').abortSignal(AbortSignal.timeout(10000));
+ if(error||!data)throw Error();
+ party61=data;last61=new Date().toLocaleTimeString();failure61=false
+ }catch{failure61=true}finally{polling61=false}
+ draw61()
+}
+setInterval(poll61,3000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')poll61()});
 async function openCharacter(id){$('picker-msg').textContent='Opening...';const{data,error}=await sb.from('characters').select('*').eq('id',id).single();
  if(error){$('picker-msg').textContent='Couldn\'t open that character: '+error.message;return}charId=id;startApp(data)}
 
-function offlineStart(){offline=true;isGM=true;let d=null;try{d=JSON.parse(localStorage.getItem('sgc-v2-local')||'null')}catch(e){}startApp(d?{sheet_data:d}:null)}
+function offlineStart(){offline=true;isGM=true;let d=null;try{d=JSON.parse(localStorage.getItem('sgc-v2-local')||'null')}catch(e){return alert('Cannot read local data. Opening stopped to protect the saved sheet.')}startApp(d?{sheet_data:d}:null)}
 
-function setSaveStat(t){const e=$('savestat');if(!e)return;e.textContent=t;e.dataset.s=/fail/i.test(t)?'bad':(/^(saved|offline)/i.test(t)?'ok':'wait');e.title=t+' (tap to save now)'}
-function scheduleSave(){if(!started)return;setSaveStat('Unsaved');clearTimeout(saveT);saveT=setTimeout(saveNow,1200)}
-async function saveNow(){if(!started)return;clearTimeout(saveT);try{localStorage.setItem(charId?'sgc-v2-cache-'+charId:'sgc-v2-local',JSON.stringify(C))}catch(e){}
- if(!sb||!charId){setSaveStat('Saved on device');return}setSaveStat('Saving...');
- const{error}=await sb.from('characters').update({sheet_data:C,name:C.name||'Unnamed Character',class_name:CLASSES[C.cls]?.n||null,level:D.lvl,updated_at:new Date().toISOString()}).eq('id',charId);
- setSaveStat(error?'Save failed':'Saved');if(error)toast('Cloud save failed. Your changes are kept on this device.')}
-window.addEventListener('beforeunload',()=>{if(saveT)saveNow()});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&saveT)saveNow()});
+function setSaveStat(t){const e=$('savestat');if(!e)return;e.textContent=t;e.dataset.s=/fail/i.test(t)?'bad':(/^(saved|offline|GM · Saved)/i.test(t)?'ok':'wait');e.title=t+' (tap to save now)'}
+let revision=null,dirty=false,pending=null,conflict=false,baseline='',draftOK=false;
+const manualGM=()=>isGM&&!offline;
+const draftKey=()=> 'sgc59-draft-'+(meId||'local')+'-'+(charId||'offline');
+function remember(){
+ try{localStorage.setItem(draftKey(),JSON.stringify({revision,data:C,replace60}));return draftOK=true}
+ catch{setSaveStat('Draft failed');return draftOK=false}
+}
+function forget(){try{localStorage.removeItem(draftKey())}catch{}}
+function beginSheet(row){
+ clearTimeout(saveT);saveT=null;revision=row?.updated_at??null;
+ dirty=conflict=draftOK=false;baseline=JSON.stringify(C);
+ Object.assign(UI,{log:[],lastInit:null,lastMoxie:null,rollMode:'normal',filter:'all',custOpen:{},customItem:false,noteMenu:false,rs:null});
+ let d;try{d=JSON.parse(localStorage.getItem(draftKey()))}catch{}
+ if(!d?.data)return;
+ if(JSON.stringify(d.data)===baseline){forget();return}
+ const stale=d.revision!==revision||d.data.v!==2;
+ if(confirm('Recover unsaved changes for '+(d.data.name||'Unnamed character')+'? '+(stale?'The cloud version changed. Recovery opens a local copy for export only.':'Cancel opens the saved sheet.'))){
+ C=migrate(d.data);notesUpgrade();replace60=!!d.replace60;dirty=draftOK=true;conflict=stale;
+ }else if(confirm('Delete this draft? Cancel downloads a copy before opening the saved sheet.'))forget();
+ else downloadSheet(d.data,'-recovery');
+}
+function status59(){
+ setSaveStat(conflict?'Conflict · review':dirty?(manualGM()?'Save changes':'Unsaved'):(offline?'Saved on device':manualGM()?'GM · Saved':'Saved'))
+}
+function scheduleSave(){
+ if(!started)return;
+ clearTimeout(saveT);saveT=null;
+ dirty=JSON.stringify(C)!==baseline;
+ status59();
+ if(!dirty&&!pending&&!conflict){forget();return}
+ remember();
+ if(!manualGM()&&!conflict)saveT=setTimeout(()=>saveNow(),1200)
+}
+async function saveNow(interactive=false){
+ if(!started)return true;
+ if(pending){await pending;if(!interactive)return !dirty}
+ clearTimeout(saveT);saveT=null;
+ if(!dirty&&!conflict)return true;
+ if(conflict){
+ if(interactive&&confirm('This sheet changed elsewhere or is no longer accessible. Download your draft and reload the saved version? Cancel keeps your draft open.')){
+ downloadSheet(C,'-conflict');if(confirm('Once the download is saved, clear this draft and reload?')){forget();dirty=false;location.reload()}
+ }
+ return false
+ }
+ const snapshot=JSON.stringify(C),nextUI=JSON.parse(snapshot),stored=payload60(nextUI);
+ const prev=JSON.parse(baseline),meta={};
+ if(!original60||replace60||prev.name!==nextUI.name)meta.name=C.name||'Unnamed Character';
+ if(!original60||replace60||prev.cls!==nextUI.cls)meta.class_name=CLASSES[C.cls]?.n||null;
+ if(!original60||replace60||prev.level!==nextUI.level)meta.level=D.lvl;
+ 
+ if(offline){
+ try{localStorage.setItem('sgc-v2-local',JSON.stringify(stored));original60=stored;replace60=false;baseline=snapshot;dirty=false;forget();status59();return true}
+ catch{setSaveStat('Save failed');toast('Device storage unavailable. Download a backup now.');return false}
+ }
+ if(!sb||!charId)return false;
+ setSaveStat('Saving…');
+ pending=(async()=>{
+ try{
+ const next=new Date(Math.max(Date.now(),(Date.parse(revision)||0)+1)).toISOString();
+ let q=sb.from('characters').update({sheet_data:stored,...meta,updated_at:next}).eq('id',charId);
+ q=revision===null?q.is('updated_at',null):q.eq('updated_at',revision);
+ const {data,error}=await q.select('updated_at').maybeSingle();
+ if(error)throw error;
+ if(!data){conflict=true;dirty=true;remember();status59();alert('Save blocked. The cloud sheet changed or access was lost. Click the conflict indicator to export your edits and reload.');return}
+ revision=data.updated_at;original60=stored;replace60=false;baseline=snapshot;dirty=JSON.stringify(C)!==baseline;
+ status59();if(dirty){remember();if(!manualGM())saveT=setTimeout(()=>saveNow(),1200)}else forget()
+ }catch{dirty=true;const ok=remember();setSaveStat('Save failed');toast(ok?'Local draft kept. Click Save to retry.':'Save failed. Download a backup now.')}
+ })();
+ await pending;pending=null;return !dirty
+}
+async function leaveSheet(){
+ if(pending)await pending;
+ if(!dirty&&!conflict)return true;
+ if(!manualGM()&&!conflict)return saveNow(true);
+ const choice=await new Promise(resolve=>{
+ const dlg=document.createElement('dialog');
+ dlg.style.cssText='background:#132331;color:white;border:1px solid #719aaa;border-radius:10px;padding:20px';
+ dlg.innerHTML='<form method="dialog"><p>Unsaved character changes</p><button class="btn" value="save">Save changes</button> <button class="btn" value="discard">Discard changes</button> <button class="btn" value="cancel">Cancel</button></form>';
+ dlg.onclose=()=>{resolve(dlg.returnValue);dlg.remove()};document.body.appendChild(dlg);dlg.showModal()
+ });
+ if(choice==='save')return saveNow(true);
+ if(choice!=='discard')return false;
+ clearTimeout(saveT);dirty=false;forget();return true
+}
+window.addEventListener('beforeunload',e=>{if(started&&(dirty||pending)){remember();e.preventDefault();e.returnValue=''}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&started&&dirty){remember();if(!manualGM())saveNow()}});
+window.addEventListener('online',()=>{if(started&&dirty&&!offline&&!manualGM())saveNow()});
 
 // ---- Campaign items: GM-curated shared list every player can browse and self-add from ----
 async function loadCampaignItems(){if(sb){const r=await sb.from('campaign_items').select('*').order('created_at',{ascending:false});if(!r.error)CAMPAIGN_ITEMS=r.data||[]}
