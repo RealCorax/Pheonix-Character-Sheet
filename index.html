@@ -1278,7 +1278,15 @@ const RACES={
  unas_unchained:{n:'Unas (Unchained)',hp:14,asi:'Strength or Constitution +2',prof:'Any two skill proficiencies',tr:[
   ['Underestimated','Advantage on checks to conceal the truth or lie to non-Unas.'],
   ['Impressive Resilience','When targeted by an attack, use your reaction to gain resistance to damage for rounds equal to a roll of the TD. Can\'t be reduced below 1 HP while active. Once per long rest.'],
-  ['Claws','Natural melee weapon dealing 1d6 damage.']]}};
+  ['Claws','Natural melee weapon dealing 1d6 damage.']]},
+ sikyrian_wayreader:{n:'Sikyrian (Wayreader)',hp:10,asi:'Dexterity or Intelligence +2',prof:'Any two skill proficiencies',tr:[
+  ['Cavebound Wings',"You have a fly speed of 6m, but you must end each move on a solid surface or you fall. You can't fly in heavy armour or while carrying another creature. If you are conscious and your wings are free, you take no damage from falling."],
+  ['Colour Memory','You can always retrace a route you have travelled. You gain advantage on Survival checks to navigate, and on Investigation checks to notice what has changed in a place you have been before.']]},
+ sikyrian_gutterborn:{n:'Sikyrian (Gutterborn)',hp:10,asi:'Dexterity or Charisma +2',prof:'Stealth plus one additional skill',tr:[
+  ['Cavebound Wings',"You have a fly speed of 6m, but you must end each move on a solid surface or you fall. You can't fly in heavy armour or while carrying another creature. If you are conscious and your wings are free, you take no damage from falling."],
+  ['Street Sense','You gain advantage on Insight checks to tell when someone means you harm, and on Perception checks to notice an ambush.'],
+  ['Lost in the Crowd','You gain advantage on Stealth checks to hide or avoid notice in a crowd or a busy place.']]}};
+
 
 const ORIGINS={
  // Biome
@@ -2119,6 +2127,10 @@ const RKM={
 'R:Advanced Technology':'pa|||||',
 'R:Natural Resilience':'pa|||||',
 'R:Naturalist':'pa|||||',
+'R:Cavebound Wings':'pa|||||',
+'R:Colour Memory':'pa|||||',
+'R:Street Sense':'pa|||||',
+'R:Lost in the Crowd':'pa|||||',
 'R:Invisibility':'ac|||||',
 'R:Pacifist':'pa|||||',
 'R:Symbiote':'rs|||During long rest||',
@@ -2750,7 +2762,15 @@ function applySide(){const s=$('side'),over=!isWide()||!UI.pinned;
  const pb=$('pinbtn');pb.classList.toggle('hidden',!isWide());pb.textContent=UI.pinned?'Unpin':'Pin';pb.title=UI.pinned?'Let the panel slide over the sheet':'Keep the panel fixed beside the sheet'}
 window.addEventListener('resize',()=>{clearTimeout(window._rs);window._rs=setTimeout(applySide,120)});
 
-const PANEL_T={addcur:'Add currency',curtx:'Currency',curedit:'Edit currency',log:'Game log',ability:'Ability',save:'Saving throw',saveinfo:'Saving throws',skill:'Skill',skillinfo:'Skills',hp:'HP management',tension:'Tension die',dp:'Determination',prof:'Proficiency bonus',speed:'Speed',ac:'Armour class',init:'Initiative',moxie:'Moxie',senses:'Senses',defenses:'Defences',conditions:'Conditions',shortrest:'Short rest',longrest:'Long rest',manage:'Manage character',item:'Item',additem:'Add items',action:'Action',feature:'Class feature',trait:'Racial trait',origin:'Origin',feat:'Feat',addfeat:'Add feat',res:'Limited use',addres:'Add tracker',profs:'Proficiencies',newmission:'Mission completed',settings:'Settings',appearance:'Appearance'};
+function moveHtml(){const heavy=!!(D.body&&D.body.a&&D.body.a.kind==='heavy'),rows=[];
+ D.origins.forEach(o=>{if(o.n==='Arboreal')rows.push(['Climb','6m','',o.n]);if(o.n==='Oceanic')rows.push(['Swim','6m','',o.n])});
+ if(C.feats.some(f=>f.name==='Dive School'))rows.push(['Swim','3m','Rises to 6m with swimming and diving equipment','Dive School']);
+ if(/^sikyrian/.test(C.race||''))rows.push(['Fly','6m',heavy?'You are in heavy armour, so you can\'t fly right now':'You must end each move on solid ground. Can\'t fly in heavy armour or while carrying another creature',D.race.n]);
+ if(C.conds.includes('Weightless'))rows.push(['Fly','6m','You can\'t turn, accelerate or stop without something to push off from','Weightless']);
+ if(!rows.length)return'';
+ return`<h3>Other movement</h3><p class="rule">Climbing and swimming cost double unless you have that speed.</p>`+rows.map(r=>`<div class="kv" style="align-items:flex-start"><span>${r[0]}<small style="display:block;color:var(--text3)">${esc(r[3])}${r[2]?' \u2022 '+esc(r[2]):''}</small></span><b>${r[1]}</b></div>`).join('')}
+const PANEL_T={
+addcur:'Add currency',curtx:'Currency',curedit:'Edit currency',log:'Game log',ability:'Ability',save:'Saving throw',saveinfo:'Saving throws',skill:'Skill',skillinfo:'Skills',hp:'HP management',tension:'Tension die',dp:'Determination',prof:'Proficiency bonus',speed:'Speed',ac:'Armour class',init:'Initiative',moxie:'Moxie',senses:'Senses',defenses:'Defences',conditions:'Conditions',shortrest:'Short rest',longrest:'Long rest',manage:'Manage character',item:'Item',additem:'Add items',action:'Action',feature:'Class feature',trait:'Racial trait',origin:'Origin',feat:'Feat',addfeat:'Add feat',res:'Limited use',addres:'Add tracker',profs:'Proficiencies',newmission:'Mission completed',settings:'Settings',appearance:'Appearance'};
 function renderSide(){const {k,a}=UI.panel;$('side-t').textContent=PANEL_T[k]||'';const f=PANELS[k]||PANELS.log;$('side-body').innerHTML=f(a)}
 const btn=(label,fn,args=[],cls='btn')=>`<button class="${cls}" ${on(fn,...args)}>${label}</button>`;
 const rollBtn=(label,fn,...args)=>`<button class="btn pri" ${on(fn,...args)}>${label}</button>`;
@@ -2817,7 +2837,7 @@ speed(){return`<h2>Speed: ${D.speed}m</h2><p>How far you can move in one combat 
  <h3>Breakdown</h3><div class="kv"><span>Base</span><b>6m</b></div>${D.origins.filter(o=>o.spd).map(o=>`<div class="kv"><span>${o.n}</span><b>+${o.spd}m</b></div>`).join('')}
  ${D.body&&D.body.a.kind==='heavy'?'<div class="kv"><span>Heavy armour</span><b>−2m</b></div>':''}${D.strShort?'<div class="kv"><span>Armour Strength requirement not met</span><b>1m</b></div>':''}
  ${C.exh>=2?`<div class="kv"><span>Exhaustion ${C.exh}</span><b>${C.exh>=5?'0m':'halved'}</b></div>`:''}
- <h3>Other modifier</h3><input type="number" value="${+C.speedMod||0}" onchange="setNum('speedMod',this.value)">
+${moveHtml()}<h3>Other modifier</h3><input type="number" value="${+C.speedMod||0}" onchange="setNum('speedMod',this.value)">
  <p class="rule" style="margin-top:8px">Low gravity adds 2m. Climbing, crawling or swimming costs double unless you have that speed. Difficult terrain costs double.</p>`},
 
 tension(){return`<h2>Tension die</h2><p>Set by the GM for each episode or scene, using the dropdown at the top of the sheet. Anything marked +TD rolls this die automatically as part of that roll, so you shouldn't need to roll it alone.</p>
